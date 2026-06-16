@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8" />
+<title>Interactieve kaart bijeenkomsten (maart-overzicht)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+ integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<style>
+  html, body { height:100%; margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+  #map { width:100%; height:100%; }
+  .popup h3 { margin:0 0 4px 0; font-size:16px; }
+  .popup .hint { font-size:12px; opacity:0.8; margin: 0 0 8px 0; }
+  .popup .meta { font-size:12px; opacity:0.85; margin-bottom:8px; }
+  .popup .event { margin-top:8px; padding-top:6px; border-top:1px solid #e5e5e5; }
+  .popup .label { font-weight:600; }
+  .popup a { color:#0a66c2; text-decoration:none; }
+  .popup a:hover { text-decoration:underline; }
+  .legend {
+    position:absolute; bottom:20px; left:20px; z-index:1000;
+    background:#fff; border:1px solid #ddd; border-radius:8px;
+    padding:8px 10px; font-size:12px; box-shadow:0 2px 8px rgba(0,0,0,.1);
+  }
+  .legend span { display:flex; align-items:center; margin-bottom:4px; }
+  .legend i { width:12px; height:12px; border-radius:50%; display:inline-block; margin-right:6px; }
+  .toolbar {
+    position:absolute; top:10px; left:10px; z-index:1000;
+    background: rgba(255,255,255,0.92);
+    border:1px solid #ddd; border-radius:10px;
+    padding:10px 12px; box-shadow:0 2px 10px rgba(0,0,0,0.08);
+    max-width: 520px;
+  }
+  .toolbar h2 { margin:0 0 8px 0; font-size:14px; }
+  .toolbar input {
+    width:100%; box-sizing:border-box;
+    padding:8px 10px; border-radius:8px; border:1px solid #ccc; outline:none;
+  }
+  .toolbar small { display:block; margin-top:6px; color:#444; line-height:1.35; }
+  .status { margin-top: 8px; font-size:12px; color:#333; }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <h2>Bijeenkomsten</h2>
+    <input id="search" type="search" placeholder="Filter op stad, organisator of trefwoord..." />
+    <small>Klik op een marker om de pop-up te openen. Als er in kolom 8 een link staat, verschijnt “Post openen”.</small>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div id="map"></div>
+
+  <div class="legend">
+    <span><i style="background:#1f77b4"></i>Huidige bijeenkomsten</span>
+    <span><i style="background:#ff7f0e"></i>Toekomstige bijeenkomsten (26–34)</span>
+  </div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+ integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+<script>
+  const rawData = {"Epe": [{"organizer": "Federatie", "events": [{"nr": 1, "nr_text": "1", "date": "12-09-2025", "meeting": "Voorzittersdagen Federatie Medisch Specialisten", "location": "Epe", "request": "Federatie", "participants": "30", "content": "Werksessie: inventariseren wat wv-en al op thema’s doen en prioriteiten voor thema Toegankelijkheid& Schaarste en thema Duurzame inzetbaarheid en werkplezier in kaart gebracht.", "link": ""}], "is_future": false}], "Amsterdam": [{"organizer": "CEG", "events": [{"nr": 2, "nr_text": "2", "date": "15-09-2025", "meeting": "Morele Wezens: Code Rood. Over zorgschaarste en onmogelijke keuzes", "location": "Amsterdam", "request": "CEG", "participants": "250", "content": "Paneldiscussie", "link": "https://www.linkedin.com/posts/centrum-voor-ethiek-en-gezondheid_de-eerste-avond-van-morele-wezens-was-een-activity-7378416573948039170-wJad?utm_source=share&utm_medium=member_desktop&rcm=ACoAAAGBIwIBYFkXCAHTPSz36F-XDXcHICemRmc"}], "is_future": false}], "Amersfoort": [{"organizer": "ZKN", "events": [{"nr": 3, "nr_text": "3", "date": "25-09-2025", "meeting": "Bijeenkomst MS2035 t.b.v. specialisten werkzaam in zelfstandige klinieken", "location": "Amersfoort", "request": "ZKN", "participants": "30", "content": "MS2035: algemene presentatie, gevolgd door werksessie", "link": "https://www.linkedin.com/posts/marjon-kallewaard-8025528_medischspecialist2035-toekomstvandezorg-samenwerking-activity-7379422475497017344-TOzd?utm_source=share&utm_medium=member_desktop&rcm=ACoAAAGBIwIBYFkXCAHTPSz36F-XDXcHICemRmc"}], "is_future": false}], "Naarden": [{"organizer": "COC Tergooi", "events": [{"nr": 4, "nr_text": "4", "date": "02-10-2025", "meeting": "Bijeenkomst MS2035 & Ruimte voor opleiden", "location": "Naarden", "request": "COC Tergooi", "participants": "25", "content": "Gecombineerde presentatie MS2035 & Ruimte voor opleiden, gevolgd door werksessie", "link": "https://www.linkedin.com/posts/ramon-van-den-berg-61b16111_donderdag-2-oktober-had-de-centrale-opleidingscommissie-activity-7379788862086148097-xkqv?utm_source=share&utm_medium=member_desktop&rcm=ACoAAAGBIwIBYFkXCAHTPSz36F-XDXcHICemRmc"}], "is_future": false}], "Houten": [{"organizer": "Werkgroep Bekkenbodem NVOG", "events": [{"nr": 5, "nr_text": "5", "date": "02-10-2025", "meeting": "Presentatie MS2035 tijdens najaarssymposium", "location": "Houten", "request": "Werkgroep Bekkenbodem NVOG", "participants": "120", "content": "MS2035: algemene presentatie met interactieve scenario oefening", "link": ""}], "is_future": false}], "Utrecht": [{"organizer": "NVU", "events": [{"nr": 6, "nr_text": "6", "date": "03-10-2025", "meeting": "Bijeenkomst MS2035 t.b.v. van NVU bestuur", "location": "Utrecht", "request": "NVU", "participants": "25", "content": "MS2035: algemene presentatie met interactieve scenario oefening", "link": ""}], "is_future": false}, {"organizer": "Patientenfederatie", "events": [{"nr": 7, "nr_text": "7", "date": "07-10-2025", "meeting": "Bijeenkomst MS2035 t.b.v. patientenorganisaties (leden Patientenfederatie)", "location": "Utrecht", "request": "Patientenfederatie", "participants": "9", "content": "MS2035: algemene presentatie, gevolgd door werksessie", "link": ""}], "is_future": false}, {"organizer": "COC Diakonessenhuis", "events": [{"nr": 10, "nr_text": "10", "date": "21-10-2025", "meeting": "Bijeenkomst MS2035 & Ruimte voor opleiden", "location": "Utrecht", "request": "COC Diakonessenhuis", "participants": "25", "content": "Gecombineerde presentatie MS2035 & Ruimte voor opleiden, gevolgd door werksessie", "link": ""}], "is_future": false}, {"organizer": "NVOG", "events": [{"nr": 11, "nr_text": "11", "date": "04-11-2025", "meeting": "Startbijeenkomst Visietraject NVOG t.b.v. \"inhoudsteam NVOG\"", "location": "Utrecht", "request": "NVOG", "participants": "25", "content": "MS2035: presentatie over visie en aanpak", "link": ""}, {"nr": 27, "nr_text": "27", "date": "05-03-2026", "meeting": "NVOG visietraject – ‘inhoudsteam’ - werkbijeenkomst", "location": "Utrecht", "request": "NVOG", "participants": "25", "content": "Scenariodenk sessie en verdiepig thema’s", "link": ""}], "is_future": true}, {"organizer": "NVVC", "events": [{"nr": 13, "nr_text": "13", "date": "18-11-2025", "meeting": "NVvC concilium", "location": "Utrecht", "request": "NVVC", "participants": "30", "content": "Gecombineerde presentatie MS2035 & Ruimte voor opleiden, gevolgd door werksessie", "link": ""}], "is_future": false}, {"organizer": "NVKG", "events": [{"nr": 15, "nr_text": "15", "date": "21-11-2025", "meeting": "NVKG ledendag", "location": "Utrecht", "request": "NVKG", "participants": "50", "content": "MS2035 – prioritering activiteiten op thema’s voor NVKG", "link": ""}], "is_future": false}, {"organizer": "NVVH", "events": [{"nr": 17, "nr_text": "17", "date": "28-11-2025", "meeting": "Presentatie MS2035 tijdens najaarsdag", "location": "Utrecht", "request": "NVVH", "participants": "500", "content": "MS2035: algemene presentatie met interactieve scenario oefening", "link": "https://www.linkedin.com/posts/nvvh_nvvh-najaarsdag2025-medischspecialist2035-activity-7400182336652484608-uVF-?utm_source=share&utm_medium=member_desktop&rcm=ACoAAAGBIwIBYFkXCAHTPSz36F-XDXcHICemRmc"}, {"nr": 18, "nr_text": "18", "date": "28-11-2025", "meeting": "Workshop MS2035/scenariodenken tijdens najaarsdag", "location": "Utrecht", "request": "NVVH", "participants": "50", "content": "MS2035 werksessie scenariodenken i.s.m. commissie chirurg 2.0 NVvH", "link": ""}], "is_future": false}, {"organizer": "MMV congres", "events": [{"nr": 19, "nr_text": "19", "date": "03-12-2025", "meeting": "Serious game adaptief vermogen/scenariodenken", "location": "Utrecht", "request": "MMV congres", "participants": "80", "content": "MS2035 aanbeveling rondom adaptief vermogen en scenariodenken veerwerkt in serious game.", "link": ""}], "is_future": false}, {"organizer": "NVR", "events": [{"nr": 21, "nr_text": "21", "date": "18-12-2025", "meeting": "Bestuur NVR", "location": "Utrecht", "request": "NVR", "participants": "8", "content": "Meerjarenplan NVR i.r.t. MS2035.", "link": ""}], "is_future": false}, {"organizer": "OOR Utrecht", "events": [{"nr": 25, "nr_text": "25", "date": "3-2-2026", "meeting": "Utrechtse regionale en clusterrefereeravond Obstetrie Gynaecologie", "location": "Utrecht", "request": "OOR Utrecht", "participants": "30", "content": "Gecombineerde presentatie MS2035 & Ruimte voor opleiden,", "link": ""}], "is_future": false}], "Arnhem": [{"organizer": "NVALT", "events": [{"nr": 8, "nr_text": "8", "date": "09-10-2025", "meeting": "Presentatie MS2035 tijdens ALV NVALT", "location": "Arnhem", "request": "NVALT", "participants": "-", "content": "MS2035: algemene presentatie", "link": ""}], "is_future": false}], "Zwolle": [{"organizer": "Medisch Staf Isala", "events": [{"nr": 9, "nr_text": "9", "date": "13-10-2025", "meeting": "Presentatie MS2035 tijdens vergadering plenaire staf", "location": "Zwolle", "request": "Medisch Staf Isala", "participants": "-", "content": "MS2035: algemene presentatie", "link": ""}], "is_future": false}, {"organizer": "COC Isala", "events": [{"nr": 16, "nr_text": "16", "date": "27-11-2025", "meeting": "Heidag COC Isala", "location": "Zwolle", "request": "COC Isala", "participants": "35", "content": "Gecombineerde presentatie MS2035 & Ruimte voor opleiden, gevolgd door werksessie", "link": ""}], "is_future": false}], "Harderwijk": [{"organizer": "Netwerk Beleidsadviseurs Medische Staven", "events": [{"nr": 12, "nr_text": "12", "date": "14-11-2025", "meeting": "Bijeenkomst MS2035 tijdens Netwerkdag Beleidsadviseurs medische staven", "location": "Harderwijk", "request": "Netwerk Beleidsadviseurs Medische Staven", "participants": "35", "content": "MS2035: algemene presentatie, gevolgd door werksessie", "link": ""}], "is_future": false}], "Geldrop": [{"organizer": "Medische staf St. Anna Zkh.", "events": [{"nr": 14, "nr_text": "14", "date": "18-11-2025", "meeting": "Presentatie MS2035", "location": "Geldrop", "request": "Medische staf St. Anna Zkh.", "participants": "-", "content": "MS2035: algemene presentatie", "link": ""}], "is_future": false}], "Leiderdorp": [{"organizer": "COC Alrijne Ziekenhuis", "events": [{"nr": 20, "nr_text": "20", "date": "10-12-2025", "meeting": "COC bezoek FMS Alrijne", "location": "Leiderdorp", "request": "COC Alrijne Ziekenhuis", "participants": "20", "content": "Gecombineerde presentatie MS2035 & Ruimte voor opleiden", "link": ""}], "is_future": false}], "Langenboom": [{"organizer": "Bestuur NVKNO", "events": [{"nr": 22, "nr_text": "22", "date": "12-01-2026", "meeting": "Bestuursbijeenkomst MS2035 & duurzame inzetbaarheid", "location": "Langenboom", "request": "Bestuur NVKNO", "participants": "8", "content": "MS2035 presentatie en werksessie, specifiek gericht op duurzame inzetbaarheid.", "link": "https://www.linkedin.com/posts/kno-vereniging_%F0%9D%99%83%F0%9D%99%9A%F0%9D%99%9E%F0%9D%99%99%F0%9D%99%96%F0%9D%99%9C-%F0%9D%99%89%F0%9D%99%91%F0%9D%99%86%F0%9D%99%89%F0%9D%99%8A-%F0%9D%99%AC%F0%9D%99%9A%F0%9D%99%A7%F0%9D%99%A0%F0%9D%99%9A%F0%9D%99%A3-%F0%9D%99%96%F0%9D%99%96%F0%9D%99%A3-activity-7430730065803390976-E51T?utm_source=share&utm_medium=member_desktop&rcm=ACoAAAGBIwIBYFkXCAHTPSz36F-XDXcHICemRmc"}], "is_future": false}], "Breda": [{"organizer": "MSB Amphia Zkh", "events": [{"nr": 23, "nr_text": "23", "date": "19-01-2026", "meeting": "Bijdrage MS2035 tijdens bijeenkomst MSB/medische staf Amphia", "location": "Breda", "request": "MSB Amphia Zkh", "participants": "50", "content": "MS2035 presentatie met korte interactieve elementen", "link": "https://www.linkedin.com/posts/esther-corneg%C3%A9-blokland-a46b5883_ms2035-activity-7419483346503794689-YhxT?utm_source=share&utm_medium=member_desktop&rcm=ACoAAAGBIwIBYFkXCAHTPSz36F-XDXcHICemRmc"}], "is_future": false}], "Tilburg": [{"organizer": "COC ETZ", "events": [{"nr": 24, "nr_text": "24", "date": "12-1-2026", "meeting": "Bijeenkomst COC ETZ", "location": "Tilburg", "request": "COC ETZ", "participants": "35", "content": "Gecombineerde presentatie MS2035 & Ruimte voor opleiden, gevolgd door werksessie", "link": "https://www.linkedin.com/posts/ramon-van-den-berg-61b16111_ms2035-ruimtevooropleiden-activity-7416772573335814145-OCHV?utm_source=share&utm_medium=member_desktop&rcm=ACoAAAGBIwIBYFkXCAHTPSz36F-XDXcHICemRmc"}], "is_future": false}], "Bathmen": [{"organizer": "Medische staf Deventer Zkh", "events": [{"nr": 26, "nr_text": "26", "date": "12-02-2026", "meeting": "Bijeenkomst MS2035 t.b.v. medische staf", "location": "Bathmen", "request": "Medische staf Deventer Zkh", "participants": "100", "content": "Presentatie MS2035 en werksessie met scenariodenken en aan de slag met aanbevelingen uit thema schaarste rondom zorgaanbod", "link": ""}], "is_future": true}], "Den Haag": [{"organizer": "COC HMC", "events": [{"nr": 28, "nr_text": "28", "date": "10-03-2026", "meeting": "HMC COC – bijeenkomst MS2035", "location": "Den Haag", "request": "COC HMC", "participants": "30", "content": "Gecombineerde presentatie MS2035 & Ruimte voor opleiden, gevolgd door werksessie", "link": ""}], "is_future": true}], "Assen": [{"organizer": "Stafbestuur WZA", "events": [{"nr": 29, "nr_text": "29", "date": "16-03-2026", "meeting": "Medisch Staf WZA", "location": "Assen", "request": "Stafbestuur WZA", "participants": "25", "content": "Presentatie MS2035, gevolgd door werksessie rondom werkplezier en duurzame inzetbaarheid", "link": "https://www.linkedin.com/posts/richard-de-jong-45479211_werkgeluk-duurzameinzetbaarheid-weerbaarheid-activity-7439754664222486530-cipQ/?utm_source=share&utm_medium=member_ios&rcm=ACoAAATlEb8BYSSpZrVz2pa3SRmlreqViEHKUqc"}], "is_future": true}], "Nieuwegein": [{"organizer": "COC Antonius ziekenhuis", "events": [{"nr": 30, "nr_text": "30", "date": "31-03-2026", "meeting": "Bijeenkomst COC St Antonius Zkh", "location": "Nieuwegein", "request": "COC Antonius ziekenhuis", "participants": "50", "content": "Gecombineerde presentatie MS2035 & Ruimte voor opleiden, gevolgd door werksessie", "link": ""}], "is_future": true}]};
+
+  const map = L.map('map').setView([52.1, 5.3], 7);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap-bijdragers'
+  }).addTo(map);
+
+  const layer = L.layerGroup().addTo(map);
+  const statusEl = document.getElementById('status');
+  const searchEl = document.getElementById('search');
+
+  const blueIcon = L.divIcon({
+    className: '',
+    html: '<div style="background:#1f77b4;width:14px;height:14px;border-radius:50%;border:2px solid white"></div>',
+    iconSize: [18,18],
+    iconAnchor: [9,9]
+  });
+
+  const orangeIcon = L.divIcon({
+    className: '',
+    html: '<div style="background:#ff7f0e;width:14px;height:14px;border-radius:50%;border:2px solid white"></div>',
+    iconSize: [18,18],
+    iconAnchor: [9,9]
+  });
+
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function safeUrl(url) {
+    if (!url) return null;
+    try {
+      const u = new URL(url);
+      if (u.protocol === 'http:' || u.protocol === 'https:') return u.toString();
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function eventToHtml(e) {
+    const deelnemers = (e.participants && e.participants !== '-') ? escapeHtml(e.participants) : 'Onbekend';
+    const link = safeUrl(e.link);
+    const linkHtml = link
+      ? `<div><span class="label">Post:</span> <a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Post openen</a></div>`
+      : '';
+    const nrLabel = (e.nr !== null && e.nr !== undefined) ? e.nr : (e.nr_text || '');
+    return `
+      <div class="event">
+        <div><span class="label">#${escapeHtml(nrLabel)}</span> — ${escapeHtml(e.date)}</div>
+        <div><span class="label">Bijeenkomst:</span> ${escapeHtml(e.meeting)}</div>
+        <div><span class="label">Aantal deelnemers:</span> ${deelnemers}</div>
+        <div><span class="label">Inhoud:</span> ${escapeHtml(e.content)}</div>
+        ${linkHtml}
+      </div>
+    `;
+  }
+
+  function popupHtml(city, organizer, events) {
+    return `
+      <div class="popup">
+        <h3>${escapeHtml(city)}</h3>
+        <div class="hint">Tip: klik op “Post openen” (als aanwezig) om de post te openen.</div>
+        <div class="meta"><span class="label">Organisator/verzoek:</span> ${escapeHtml(organizer)} · ${events.length} bijeenkomst(en)</div>
+        ${events.map(eventToHtml).join('')}
+      </div>
+    `;
+  }
+
+  async function geocode(city) {
+    const key = 'geo:' + city.toLowerCase();
+    const cached = localStorage.getItem(key);
+    if (cached) return JSON.parse(cached);
+    const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(city + ', Nederland');
+    const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+    const json = await res.json();
+    if (!json || !json[0]) throw new Error('Geen geocode-resultaat voor ' + city);
+    const out = { lat: Number(json[0].lat), lng: Number(json[0].lon) };
+    localStorage.setItem(key, JSON.stringify(out));
+    return out;
+  }
+
+  function offsetLatLng(lat, lng, idx, total) {
+    if (total <= 1) return { lat, lng };
+    const r = 0.008;
+    const angle = 2 * Math.PI * idx / total;
+    const dLat = r * Math.sin(angle);
+    const dLng = r * Math.cos(angle) / Math.cos(lat * Math.PI / 180);
+    return { lat: lat + dLat, lng: lng + dLng };
+  }
+
+  function groupMatchesFilter(city, organizer, events, ft) {
+    if (!ft) return true;
+    const hay = (city + ' ' + organizer + ' ' + events.map(e => Object.values(e).join(' ')).join(' ')).toLowerCase();
+    return hay.includes(ft);
+  }
+
+  async function build(filterText) {
+    layer.clearLayers();
+    const ft = (filterText || '').trim().toLowerCase();
+
+    const cities = Object.keys(rawData).filter(city => {
+      if (!ft) return true;
+      return rawData[city].some(g => groupMatchesFilter(city, g.organizer, g.events, ft));
+    });
+
+    let groupCount = 0;
+    cities.forEach(city => {
+      rawData[city].forEach(g => {
+        if (groupMatchesFilter(city, g.organizer, g.events, ft)) groupCount++;
+      });
+    });
+
+    statusEl.textContent = ft
+      ? ('Filter actief: ' + groupCount + ' pop-up(s) zichtbaar (over ' + cities.length + ' locatie(s)).')
+      : ('Toont alles: ' + groupCount + ' pop-up(s) (over ' + cities.length + ' locatie(s)).');
+
+    const bounds = [];
+    for (const city of cities) {
+      let base;
+      try {
+        base = await geocode(city);
+      } catch (e) {
+        console.warn(e);
+        continue;
+      }
+
+      const filteredGroups = rawData[city].filter(g => groupMatchesFilter(city, g.organizer, g.events, ft));
+      const total = filteredGroups.length;
+
+      for (let i = 0; i < filteredGroups.length; i++) {
+        const g = filteredGroups[i];
+        const pos = offsetLatLng(base.lat, base.lng, i, total);
+        const icon = g.is_future ? orangeIcon : blueIcon;
+        const m = L.marker([pos.lat, pos.lng], { icon }).addTo(layer);
+        m.bindPopup(popupHtml(city, g.organizer, g.events), {
+          maxWidth: 560,
+          autoClose: true,
+          closeOnClick: false
+        });
+        bounds.push([pos.lat, pos.lng]);
+      }
+    }
+
+    if (bounds.length) map.fitBounds(bounds, { padding: [30, 30] });
+  }
+
+  build('');
+
+  let t = null;
+  searchEl.addEventListener('input', (e) => {
+    clearTimeout(t);
+    t = setTimeout(() => build(e.target.value), 250);
+  });
+</script>
+</body>
+</html>
